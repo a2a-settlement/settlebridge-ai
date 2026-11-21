@@ -19,6 +19,7 @@ function AppConfigBridge({ children }: { children: ReactNode }) {
             marketplace_enabled: true,
             gateway_enabled: true,
             agent_management_v2: false,
+            cyber_lab_agents: false,
           },
     [config, ready]
   );

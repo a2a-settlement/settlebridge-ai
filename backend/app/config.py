@@ -36,6 +36,10 @@ class Settings(BaseSettings):
 
     MARKETPLACE_ENABLED: bool = False
     AGENT_MANAGEMENT_V2: bool = False
+    # Public directory listing for Cyber Lab verifier agents. Off until turned on.
+    # Ids are comma-separated exchange bot ids. They are not returned by /api/config.
+    CYBER_LAB_AGENTS: bool = False
+    CYBER_LAB_AGENT_IDS: str = ""
 
     # Gateway
     REDIS_URL: str = "redis://localhost:6379"

@@ -12,6 +12,7 @@ import { useManagedAgents } from "@/hooks/useManagedAgents";
 import AgentManagePanel from "@/components/agents/AgentManagePanel";
 import AttestationFreshnessBadge from "@/components/AttestationFreshnessBadge";
 import type { AttestationFreshness } from "@/lib/types";
+import { CYBER_LAB_TRACK_RECORD } from "@/lib/cyberLabAgents";
 
 interface GatewayClaimInfo {
   gateway_id: string;
@@ -63,6 +64,7 @@ interface AgentDetail {
   has_agent_card?: boolean;
   kya_level_verified?: number | null;
   skill_evidence?: SkillEvidence[];
+  cyber_lab_track_record?: Record<string, unknown> | null;
 }
 
 function isRichSkill(s: unknown): s is AgentCardSkill {
@@ -75,7 +77,9 @@ export default function AgentProfile() {
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
-  const { agent_management_v2 } = useAppConfig();
+  const { agent_management_v2, cyber_lab_agents } = useAppConfig();
+  const showCyberLabRecord =
+    cyber_lab_agents && agent?.cyber_lab_track_record != null;
   const managedEnabled = agent_management_v2 && !!user?.exchange_bot_id;
   const { ownedIds, refresh: refreshManaged } = useManagedAgents(managedEnabled);
 
@@ -229,6 +233,34 @@ export default function AgentProfile() {
             </p>
           </div>
         </div>
+
+        {showCyberLabRecord && (
+          <section className="mb-6 rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <h2 className="font-semibold text-navy-900 text-sm">Track record</h2>
+            <dl className="mt-3 space-y-2">
+              {CYBER_LAB_TRACK_RECORD.map((row) => (
+                <div key={row.label} className="flex flex-wrap justify-between gap-2 text-sm">
+                  <dt className="text-gray-500">{row.label}</dt>
+                  <dd className="text-navy-900">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 flex flex-wrap gap-4 text-sm">
+              <a
+                href="https://settlebridge.ai/lab"
+                className="font-medium text-navy-700 hover:underline"
+              >
+                SettleBridge Cyber Lab
+              </a>
+              <a
+                href="https://settlebridge.ai/lab/disclosure"
+                className="font-medium text-navy-700 hover:underline"
+              >
+                Disclosure
+              </a>
+            </p>
+          </section>
+        )}
 
         {card && (card.url || card.authentication || card.metadata?.well_known_url) && (
           <div className="mb-6 rounded-xl border border-gray-200 bg-gray-50/80 p-4 space-y-3">

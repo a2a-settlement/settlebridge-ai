@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
 from app.services import exchange as exchange_svc
 from app.services.skill_evidence import (
@@ -25,6 +26,16 @@ def _get_rep_cache(request: Request) -> ReputationCache | None:
     return getattr(request.app.state, "reputation_cache", None)
 
 
+def cyber_lab_agent_ids() -> set[str]:
+    raw = settings.CYBER_LAB_AGENT_IDS or ""
+    return {part.strip() for part in str(raw).split(",") if part.strip()}
+
+
+def cyber_lab_hidden(bot_id: str) -> bool:
+    """Hide an allowlisted verifier agent while CYBER_LAB_AGENTS is off."""
+    return not settings.CYBER_LAB_AGENTS and bot_id in cyber_lab_agent_ids()
+
+
 @router.get("")
 async def list_agents(db: AsyncSession = Depends(get_db)):
     try:
@@ -33,6 +44,15 @@ async def list_agents(db: AsyncSession = Depends(get_db)):
         logger.exception("Failed to fetch agent directory")
         raise HTTPException(status_code=502, detail=f"Exchange directory unavailable: {exc}")
     bots = directory.get("bots", []) if isinstance(directory, dict) else directory
+    if isinstance(bots, list):
+        bots = [
+            bot
+            for bot in bots
+            if not (
+                isinstance(bot, dict)
+                and cyber_lab_hidden(str(bot.get("id") or ""))
+            )
+        ]
     bot_ids = [
         b["id"]
         for b in bots
@@ -64,6 +84,8 @@ async def get_agent(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
+    if cyber_lab_hidden(bot_id):
+        raise HTTPException(status_code=404, detail="Agent not found")
     try:
         account = exchange_svc.get_account(bot_id)
     except Exception as exc:
@@ -95,5 +117,16 @@ async def get_agent(
     except Exception:
         logger.exception("Failed to compute skill evidence for %s", bot_id)
         account["skill_evidence"] = []
+
+    if (
+        isinstance(account, dict)
+        and settings.CYBER_LAB_AGENTS
+        and bot_id in cyber_lab_agent_ids()
+    ):
+        account["cyber_lab_track_record"] = {
+            "completed_jobs": None,
+            "determination_rate": None,
+            "accuracy_confirmed": None,
+        }
 
     return account
